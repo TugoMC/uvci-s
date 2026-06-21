@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return isSignedIn() && getUserData().role == role;
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isSecretary() {
+      return hasRole('secretary');
+    }
+
+    function isTeacher() {
+      return hasRole('teacher');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 2. Users Collection
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.email is string && data.email.size() < 256 &&
+               data.role in ['admin', 'secretary', 'teacher'] &&
+               data.name is string && data.name.size() < 128;
+      }
+
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin() || isSecretary());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidUser(incoming());
+      allow update: if isAdmin() || (isSignedIn() && request.auth.uid == userId && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name']));
+    }
+
+    // 3. Teachers Collection
+    match /teachers/{teacherId} {
+      function isValidTeacher(data) {
+        return data.firstName is string && data.firstName.size() < 128 &&
+               data.lastName is string && data.lastName.size() < 128 &&
+               data.email is string && data.email.size() < 256 &&
+               data.status in ['permanent', 'vacataire'] &&
+               data.hourlyRate is number && data.hourlyRate >= 0;
+      }
+
+      allow read: if isSignedIn();
+      allow create, delete: if isAdmin() || isSecretary();
+      allow update: if (isAdmin() || isSecretary()) && isValidTeacher(incoming());
+    }
+
+    // 4. Courses Collection
+    match /courses/{courseId} {
+      function isValidCourse(data) {
+        return data.title is string && data.title.size() < 256 &&
+               data.level in ['L1', 'L2', 'L3', 'M1', 'M2'] &&
+               data.plannedHours is number && data.credits is number;
+      }
+
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin() || isSecretary();
+    }
+
+    // 5. Resources Collection
+    match /resources/{resourceId} {
+      function isValidResource(data) {
+        return data.title is string && data.title.size() < 256 &&
+               data.type in ['text', 'video', 'doc', 'quiz', 'interactive', 'exam'] &&
+               data.complexity in ['low', 'medium', 'high'] &&
+               exists(/databases/$(database)/documents/courses/$(data.courseId));
+      }
+
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin() || isSecretary() || isTeacher();
+    }
+
+    // 6. Activities Collection
+    match /activities/{activityId} {
+      function isValidActivity(data) {
+        return data.teacherId is string &&
+               data.hours is number && data.hours >= 0 &&
+               data.status in ['pending', 'validated', 'rejected'] &&
+               exists(/databases/$(database)/documents/teachers/$(data.teacherId));
+      }
+
+      function isTeacherOwner(data) {
+        return getUserData().teacherId == data.teacherId;
+      }
+
+      allow list: if isSignedIn() && (isAdmin() || isSecretary() || (isTeacher() && resource.data.teacherId == getUserData().teacherId));
+      allow get: if isSignedIn() && (isAdmin() || isSecretary() || (isTeacher() && resource.data.teacherId == getUserData().teacherId));
+      
+      allow create: if (isAdmin() || isSecretary() || isTeacher()) && 
+                    isValidActivity(incoming()) && 
+                    incoming().status == 'pending';
+      
+      allow update: if (isAdmin() || isSecretary() || isTeacher()) && (
+        // Action: Validate (Admin/Secretary only)
+        ((isAdmin() || isSecretary()) && incoming().diff(existing()).affectedKeys().hasOnly(['status'])) ||
+        // Action: Edit (Owner only before validation)
+        (isTeacher() && isTeacherOwner(existing()) && existing().status == 'pending' && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['hours', 'complexity', 'type']))
+      );
+
+      allow delete: if isAdmin() || (isTeacher() && isTeacherOwner(existing()) && existing().status == 'pending');
+    }
+  }
+}

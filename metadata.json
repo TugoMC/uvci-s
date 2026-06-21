@@ -1,0 +1,6 @@
+{
+  "name": "GestionHeures UVCI",
+  "description": "Application de gestion automatisée des heures d'enseignement et des activités pédagogiques pour l'Université Virtuelle de Côte d'Ivoire.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

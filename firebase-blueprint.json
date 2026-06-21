@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "user": {
+      "title": "User",
+      "description": "User account information and roles",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "secretary", "teacher"] },
+        "teacherId": { "type": "string" }
+      },
+      "required": ["email", "name", "role"]
+    },
+    "teacher": {
+      "title": "Teacher",
+      "description": "Educational staff record",
+      "type": "object",
+      "properties": {
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "status": { "type": "string", "enum": ["permanent", "vacataire"] },
+        "hourlyRate": { "type": "number" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" }
+      },
+      "required": ["firstName", "lastName", "status", "email"]
+    },
+    "course": {
+      "title": "Course",
+      "description": "Academic course definition",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "department": { "type": "string" },
+        "level": { "type": "string", "enum": ["L1", "L2", "L3", "M1", "M2"] },
+        "semester": { "type": "number" },
+        "plannedHours": { "type": "number" },
+        "credits": { "type": "number" }
+      },
+      "required": ["title", "department", "level", "semester"]
+    },
+    "sequence": {
+      "title": "Sequence",
+      "description": "Pedagogical sequence within a course",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "title": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["courseId", "title", "order"]
+    },
+    "resource": {
+      "title": "Resource",
+      "description": "Pedagogical resource within a sequence",
+      "type": "object",
+      "properties": {
+        "sequenceId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["text", "video", "doc", "quiz", "interactive", "exam"] },
+        "complexity": { "type": "string", "enum": ["low", "medium", "high"] }
+      },
+      "required": ["sequenceId", "courseId", "title", "type"]
+    },
+    "activity": {
+      "title": "Activity",
+      "description": "Teacher activity record (hours tracking)",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string" },
+        "resourceId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "type": { "type": "string", "enum": ["creation", "update"] },
+        "complexity": { "type": "string", "enum": ["low", "medium", "high"] },
+        "hours": { "type": "number" },
+        "date": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "validated", "rejected"] },
+        "validatorId": { "type": "string" }
+      },
+      "required": ["teacherId", "resourceId", "type", "hours", "date", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "user",
+      "description": "User profiles"
+    },
+    "/teachers/{teacherId}": {
+      "schema": "teacher",
+      "description": "Teacher directory"
+    },
+    "/courses/{courseId}": {
+      "schema": "course",
+      "description": "Course catalog"
+    },
+    "/courses/{courseId}/sequences/{sequenceId}": {
+      "schema": "sequence",
+      "description": "Course sequences"
+    },
+    "/courses/{courseId}/sequences/{sequenceId}/resources/{resourceId}": {
+      "schema": "resource",
+      "description": "Course resources"
+    },
+    "/activities/{activityId}": {
+      "schema": "activity",
+      "description": "Teaching and pedagogical activities logged"
+    }
+  }
+}
